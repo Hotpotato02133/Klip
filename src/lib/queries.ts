@@ -56,8 +56,19 @@ export interface LinkAnalyticsData {
 
 export function getConfiguredAppUrl(fallback = "http://localhost:3000"): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  const base = configured && configured.length > 0 ? configured : fallback;
-  return base.replace(/\/+$/, "");
+  if (configured && configured.length > 0) {
+    return configured.replace(/\/+$/, "");
+  }
+
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  if (vercelUrl && vercelUrl.length > 0) {
+    const normalized = vercelUrl.startsWith("http")
+      ? vercelUrl
+      : `https://${vercelUrl}`;
+    return normalized.replace(/\/+$/, "");
+  }
+
+  return fallback.replace(/\/+$/, "");
 }
 
 export async function getRecentLinks(

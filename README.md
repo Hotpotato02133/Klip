@@ -18,8 +18,8 @@ Fast, privacy-friendly URL shortener with custom slugs, Redis-cached redirects, 
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/your-username/klip.git](https://github.com/your-username/klip.git)
-   cd klip
+   git clone https://github.com/Hotpotato02133/Klip.git
+   cd Klip
    ```
 
 2. **Install dependencies:**
