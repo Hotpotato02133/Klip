@@ -11,6 +11,7 @@ import {
   RECENT_LINKS_LIMIT,
   REDIS_SLUG_TTL_SECONDS,
 } from "@/lib/constants";
+import { createLinkRateLimit, getClientIp } from "@/lib/ratelimit";
 import { redis } from "@/lib/redis";
 import { createLinkSchema } from "@/lib/validators";
 
@@ -50,6 +51,39 @@ function getBaseUrl(request: NextRequest): string {
 }
 
 export async function POST(request: NextRequest) {
+  let rateLimitHeaders: Record<string, string> = {};
+
+  try {
+    const clientIp = getClientIp(request);
+    const rateLimitResult = await createLinkRateLimit.limit(clientIp);
+    rateLimitHeaders = {
+      "X-RateLimit-Limit": String(rateLimitResult.limit),
+      "X-RateLimit-Remaining": String(rateLimitResult.remaining),
+      "X-RateLimit-Reset": String(rateLimitResult.reset),
+    };
+
+    if (!rateLimitResult.success) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((rateLimitResult.reset - Date.now()) / 1000)
+      );
+      return NextResponse.json(
+        {
+          error: `Rate limit exceeded. Please wait ${retryAfterSeconds} seconds before creating more links.`,
+        },
+        {
+          status: 429,
+          headers: {
+            ...rateLimitHeaders,
+            "Retry-After": String(retryAfterSeconds),
+          },
+        }
+      );
+    }
+  } catch (rateLimitError) {
+    console.error("[POST /api/links] Rate limit check failed:", rateLimitError);
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -113,7 +147,7 @@ export async function POST(request: NextRequest) {
           createdAt: created.createdAt.toISOString(),
           shortUrl,
         },
-        { status: 201 }
+        { status: 201, headers: rateLimitHeaders }
       );
     } catch (error) {
       if (isUniqueViolationError(error)) {

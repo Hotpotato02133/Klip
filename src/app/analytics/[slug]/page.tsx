@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AnalyticsCharts } from "@/components/analytics-charts";
 import { CopyButton } from "@/components/copy-button";
+import { QrModal } from "@/components/qr-modal";
 import { RefreshAnalyticsButton } from "@/components/refresh-analytics-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -107,6 +108,12 @@ async function AnalyticsContent({
               value={analytics.link.shortUrl}
               label="Copy short link"
               variant="default"
+              size="sm"
+            />
+            <QrModal
+              shortUrl={analytics.link.shortUrl}
+              slug={analytics.link.slug}
+              variant="outline"
               size="sm"
             />
             <a

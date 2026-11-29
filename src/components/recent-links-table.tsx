@@ -9,6 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
+import { QrModal } from "@/components/qr-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -173,6 +174,13 @@ export function RecentLinksTable({
                             size="icon-sm"
                             showText={false}
                           />
+                          <QrModal
+                            shortUrl={item.shortUrl}
+                            slug={item.slug}
+                            variant="ghost"
+                            size="icon-sm"
+                            showText={false}
+                          />
                           <Link
                             href={`/analytics/${item.slug}`}
                             className={buttonVariants({
@@ -234,6 +242,13 @@ export function RecentLinksTable({
                         label="Copy"
                         variant="outline"
                         size="xs"
+                      />
+                      <QrModal
+                        shortUrl={item.shortUrl}
+                        slug={item.slug}
+                        variant="outline"
+                        size="xs"
+                        label="QR"
                       />
                       <Link
                         href={`/analytics/${item.slug}`}

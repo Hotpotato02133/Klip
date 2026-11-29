@@ -5,15 +5,18 @@ import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
+  CalendarClock,
   ChevronDown,
   ChevronUp,
   ExternalLink,
   Link2,
   Loader2,
-  Sparkles,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/copy-button";
+import { QrModal } from "@/components/qr-modal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,13 +42,30 @@ interface ApiErrorResponse {
   fieldErrors?: Record<string, string[] | undefined>;
 }
 
+const EXPIRATION_PRESETS = [
+  { label: "24h", hours: 24 },
+  { label: "7d", hours: 24 * 7 },
+  { label: "30d", hours: 24 * 30 },
+] as const;
+
+function toLocalDateTimeInputValue(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function getFutureLocalDateTime(offsetMs: number): string {
+  return toLocalDateTimeInputValue(new Date(Date.now() + offsetMs));
+}
+
 export function ShortenForm({
   appOriginDisplay,
   onLinkCreated,
 }: ShortenFormProps) {
   const [targetUrl, setTargetUrl] = React.useState("");
   const [customSlug, setCustomSlug] = React.useState("");
-  const [showCustomSlug, setShowCustomSlug] = React.useState(false);
+  const [expiresAtLocal, setExpiresAtLocal] = React.useState("");
+  const [minDateTimeLocal, setMinDateTimeLocal] = React.useState<string>("");
+  const [showOptions, setShowOptions] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<
@@ -53,6 +73,22 @@ export function ShortenForm({
   >({});
   const [createdLink, setCreatedLink] =
     React.useState<CreatedLinkResponse | null>(null);
+
+  const handleToggleOptions = () => {
+    setShowOptions((prev) => {
+      const next = !prev;
+      if (next) {
+        setMinDateTimeLocal(getFutureLocalDateTime(60_000));
+      }
+      return next;
+    });
+  };
+
+  const applyExpirationPreset = (hours: number) => {
+    setExpiresAtLocal(getFutureLocalDateTime(hours * 3_600_000));
+    if (errorMessage) setErrorMessage(null);
+    setFieldErrors((prev) => ({ ...prev, expiresAt: undefined }));
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -65,15 +101,32 @@ export function ShortenForm({
       return;
     }
 
+    let expiresAtIso: string | undefined;
+    if (expiresAtLocal.trim().length > 0) {
+      const parsedDate = new Date(expiresAtLocal);
+      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() <= Date.now()) {
+        setFieldErrors({ expiresAt: ["Expiration date must be in the future."] });
+        return;
+      }
+      expiresAtIso = parsedDate.toISOString();
+    }
+
     setIsSubmitting(true);
 
     try {
-      const payload: { targetUrl: string; slug?: string } = {
+      const payload: {
+        targetUrl: string;
+        slug?: string;
+        expiresAt?: string;
+      } = {
         targetUrl: trimmedUrl,
       };
       const trimmedSlug = customSlug.trim();
       if (trimmedSlug.length > 0) {
         payload.slug = trimmedSlug;
+      }
+      if (expiresAtIso) {
+        payload.expiresAt = expiresAtIso;
       }
 
       const response = await fetch("/api/links", {
@@ -100,6 +153,7 @@ export function ShortenForm({
       setCreatedLink(created);
       setTargetUrl("");
       setCustomSlug("");
+      setExpiresAtLocal("");
 
       onLinkCreated?.({
         ...created,
@@ -120,6 +174,7 @@ export function ShortenForm({
 
   const urlError = fieldErrors.targetUrl?.[0];
   const slugError = fieldErrors.slug?.[0];
+  const expiresError = fieldErrors.expiresAt?.[0];
 
   return (
     <div className="space-y-4">
@@ -189,14 +244,14 @@ export function ShortenForm({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setShowCustomSlug((prev) => !prev)}
-                aria-expanded={showCustomSlug}
-                aria-controls="custom-slug-panel"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                onClick={handleToggleOptions}
+                aria-expanded={showOptions}
+                aria-controls="link-options-panel"
+                className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                <span>Custom slug (optional)</span>
-                {showCustomSlug ? (
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                <span>Custom slug &amp; expiration (optional)</span>
+                {showOptions ? (
                   <ChevronUp className="size-3.5" aria-hidden="true" />
                 ) : (
                   <ChevronDown className="size-3.5" aria-hidden="true" />
@@ -207,55 +262,132 @@ export function ShortenForm({
               </span>
             </div>
 
-            {showCustomSlug ? (
+            {showOptions ? (
               <div
-                id="custom-slug-panel"
-                className="space-y-1.5 rounded-lg border border-border/70 bg-muted/35 p-3"
+                id="link-options-panel"
+                className="grid gap-4 rounded-lg border border-border/70 bg-muted/35 p-3.5 sm:grid-cols-2"
               >
-                <label
-                  htmlFor="custom-slug"
-                  className="block text-xs font-medium text-foreground"
-                >
-                  Custom alias
-                </label>
-                <div className="flex items-center overflow-hidden rounded-lg border border-input bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-                  <span className="hidden shrink-0 border-r border-border bg-muted/60 px-3 py-2 font-mono text-xs text-muted-foreground sm:inline-block">
-                    {appOriginDisplay}/
-                  </span>
+                {/* Custom Alias */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="custom-slug"
+                    className="block text-xs font-medium text-foreground"
+                  >
+                    Custom alias
+                  </label>
+                  <div className="flex items-center overflow-hidden rounded-lg border border-input bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+                    <span className="hidden shrink-0 border-r border-border bg-muted/60 px-2.5 py-2 font-mono text-xs text-muted-foreground lg:inline-block">
+                      {appOriginDisplay}/
+                    </span>
+                    <Input
+                      id="custom-slug"
+                      name="slug"
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={customSlug}
+                      onChange={(event) => {
+                        setCustomSlug(event.target.value);
+                        if (errorMessage) setErrorMessage(null);
+                        if (slugError) {
+                          setFieldErrors((prev) => ({ ...prev, slug: undefined }));
+                        }
+                      }}
+                      placeholder="my-launch-link"
+                      aria-invalid={Boolean(slugError)}
+                      aria-describedby="custom-slug-hint"
+                      className="h-9 border-0 bg-transparent font-mono text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    />
+                  </div>
+                  <p
+                    id="custom-slug-hint"
+                    className={cn(
+                      "text-xs",
+                      slugError ? "text-destructive" : "text-muted-foreground"
+                    )}
+                  >
+                    {slugError ??
+                      "3–50 characters: letters, numbers, hyphens, or underscores."}
+                  </p>
+                </div>
+
+                {/* Expiration Date/Time */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="expires-at"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-foreground"
+                    >
+                      <CalendarClock
+                        className="size-3.5 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <span>Expiration (optional)</span>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {EXPIRATION_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => applyExpirationPreset(preset.hours)}
+                          className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          +{preset.label}
+                        </button>
+                      ))}
+                      {expiresAtLocal ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpiresAtLocal("");
+                            setFieldErrors((prev) => ({
+                              ...prev,
+                              expiresAt: undefined,
+                            }));
+                          }}
+                          aria-label="Clear expiration date"
+                          className="inline-flex items-center rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                   <Input
-                    id="custom-slug"
-                    name="slug"
-                    type="text"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={customSlug}
+                    id="expires-at"
+                    name="expiresAt"
+                    type="datetime-local"
+                    min={minDateTimeLocal || undefined}
+                    value={expiresAtLocal}
                     onChange={(event) => {
-                      setCustomSlug(event.target.value);
+                      setExpiresAtLocal(event.target.value);
                       if (errorMessage) setErrorMessage(null);
-                      if (slugError) {
-                        setFieldErrors((prev) => ({ ...prev, slug: undefined }));
+                      if (expiresError) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          expiresAt: undefined,
+                        }));
                       }
                     }}
-                    placeholder="my-launch-link"
-                    aria-invalid={Boolean(slugError)}
-                    aria-describedby="custom-slug-hint"
-                    className="h-9 border-0 bg-transparent font-mono text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    aria-invalid={Boolean(expiresError)}
+                    aria-describedby="expires-at-hint"
+                    className="h-9 bg-background text-sm"
                   />
+                  <p
+                    id="expires-at-hint"
+                    className={cn(
+                      "text-xs",
+                      expiresError ? "text-destructive" : "text-muted-foreground"
+                    )}
+                  >
+                    {expiresError ??
+                      "After expiring, visitors are redirected to the /expired page."}
+                  </p>
                 </div>
-                <p
-                  id="custom-slug-hint"
-                  className={cn(
-                    "text-xs",
-                    slugError ? "text-destructive" : "text-muted-foreground"
-                  )}
-                >
-                  {slugError ??
-                    "3–50 characters: letters, numbers, hyphens, or underscores."}
-                </p>
               </div>
             ) : null}
 
-            {errorMessage && !urlError && !slugError ? (
+            {errorMessage && !urlError && !slugError && !expiresError ? (
               <div
                 role="alert"
                 className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
@@ -296,6 +428,12 @@ export function ShortenForm({
                 value={createdLink.shortUrl}
                 label="Copy link"
                 variant="default"
+                size="sm"
+              />
+              <QrModal
+                shortUrl={createdLink.shortUrl}
+                slug={createdLink.slug}
+                variant="outline"
                 size="sm"
               />
               <Link

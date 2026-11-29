@@ -160,9 +160,9 @@ Protect free-tier quotas from abuse and add high-value UX features (QR codes, ex
    - Build clean Light/Dark `not-found.tsx` and `expired/page.tsx` pages with a CTA button back to `/`.
 
 ### Acceptance Criteria
-- [ ] Sending >10 requests in 1 minute to `POST /api/links` returns `429`.
-- [ ] QR codes render cleanly and download as valid PNG/SVG files.
-- [ ] Visiting an expired slug redirects to `/expired`.
+- [x] Sending >10 requests in 1 minute to `POST /api/links` returns `429`.
+- [x] QR codes render cleanly and download as valid PNG/SVG files.
+- [x] Visiting an expired slug redirects to `/expired`.
 
 ---
 
