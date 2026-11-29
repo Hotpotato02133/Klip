@@ -1,66 +1,70 @@
-import Link from "next/link";
-import { KlipLogo } from "@/components/klip-logo";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { HomeWorkspace } from "@/components/home-workspace";
+import { Card, CardContent } from "@/components/ui/card";
+import { getConfiguredAppUrl, getRecentLinks } from "@/lib/queries";
+
+function getOriginDisplay(): string {
+  const raw = getConfiguredAppUrl();
+  try {
+    const parsed = new URL(raw);
+    return parsed.host;
+  } catch {
+    return raw.replace(/^https?:\/\//, "");
+  }
+}
+
+async function LiveWorkspace() {
+  await connection();
+  const initialLinks = await getRecentLinks();
+  return (
+    <HomeWorkspace
+      initialLinks={initialLinks}
+      appOriginDisplay={getOriginDisplay()}
+    />
+  );
+}
+
+function WorkspaceFallback() {
+  return (
+    <div className="space-y-8" aria-busy="true" aria-label="Loading workspace">
+      <Card className="border-border/80">
+        <CardContent className="space-y-4 py-4">
+          <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="h-10 flex-1 animate-pulse rounded-lg bg-muted" />
+            <div className="h-10 w-full animate-pulse rounded-lg bg-muted sm:w-36" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="border-border/80">
+        <CardContent className="space-y-3 py-6">
+          <div className="h-4 w-28 animate-pulse rounded bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded bg-muted" />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" aria-label="Klip Home">
-            <KlipLogo />
-          </Link>
-          <ThemeToggle />
-        </div>
-      </header>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
+      <section className="mx-auto mb-8 max-w-2xl text-center">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Short links with real-time click analytics.
+        </h1>
+        <p className="mt-3 text-sm text-muted-foreground sm:text-base">
+          Create clean custom slugs backed by Redis-cached redirects and live
+          country, device, and browser breakdowns.
+        </p>
+      </section>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-16 sm:px-6">
-        <div className="flex max-w-xl flex-col items-center text-center">
-          <Badge variant="secondary" className="mb-4">
-            Phase 1 Ready
-          </Badge>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Short links, instant redirects, real-time analytics.
-          </h1>
-          <p className="mt-3 text-muted-foreground">
-            Klip&apos;s foundation is configured with Next.js App Router,
-            Tailwind CSS, shadcn/ui, Light/Dark theming, Neon Postgres, and
-            Upstash Redis.
-          </p>
-
-          <Card className="mt-8 w-full text-left">
-            <CardHeader>
-              <CardTitle className="text-base">Environment Status</CardTitle>
-              <CardDescription>
-                Toggle the theme button in the header to verify Light/Dark mode
-                and adaptive Klip logo switching.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-2 text-sm text-muted-foreground">
-              <div className="flex items-center justify-between">
-                <span>Theme Engine</span>
-                <Badge variant="outline">next-themes (class)</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Database Client</span>
-                <Badge variant="outline">Neon + Drizzle ORM</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Cache &amp; Rate Limit</span>
-                <Badge variant="outline">Upstash Redis</Badge>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
+      <Suspense fallback={<WorkspaceFallback />}>
+        <LiveWorkspace />
+      </Suspense>
+    </main>
   );
 }

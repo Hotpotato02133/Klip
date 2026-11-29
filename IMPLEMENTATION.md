@@ -128,9 +128,9 @@ Build the responsive Light/Dark UI for shortening links, viewing recent links, a
    - Ensure chart colors and tooltips are legible in both Light and Dark mode.
 
 ### Acceptance Criteria
-- [ ] Users can shorten a URL, copy it, click it, and see the click reflected on `/analytics/[slug]`.
-- [ ] All pages are responsive on mobile and desktop viewports.
-- [ ] No hydration mismatches with `next-themes`.
+- [x] Users can shorten a URL, copy it, click it, and see the click reflected on `/analytics/[slug]`.
+- [x] All pages are responsive on mobile and desktop viewports.
+- [x] No hydration mismatches with `next-themes`.
 
 ---
 
