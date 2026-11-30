@@ -15,14 +15,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3, Globe, MonitorSmartphone, Compass } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { BarChart3, Compass, Globe, MonitorSmartphone } from "lucide-react";
+import { Reveal } from "@/components/reveal";
 import type {
   BrowserClicksItem,
   CountryClicksItem,
@@ -87,15 +81,16 @@ function CustomChartTooltip({
   }
 
   const first = payload[0];
-  const rawLabel = label !== undefined && label !== "" ? String(label) : String(first.name ?? "");
+  const rawLabel =
+    label !== undefined && label !== "" ? String(label) : String(first.name ?? "");
   const displayLabel = labelFormatter ? labelFormatter(rawLabel) : rawLabel;
   const count = Number(first.value ?? 0);
 
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+    <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
       <p className="font-medium text-popover-foreground">{displayLabel}</p>
       <p className="mt-0.5 font-mono text-muted-foreground tabular-nums">
-        <span className="font-semibold text-popover-foreground">
+        <span className="font-semibold text-signal">
           {count.toLocaleString("en-US")}
         </span>{" "}
         {count === 1 ? "click" : "clicks"}
@@ -112,9 +107,9 @@ function ChartEmptyState({
   message: string;
 }) {
   return (
-    <div className="flex h-[240px] flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 text-center">
+    <div className="flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 text-center">
       <div className="mb-2 text-muted-foreground">{icon}</div>
-      <p className="text-xs text-muted-foreground">{message}</p>
+      <p className="max-w-xs text-xs text-muted-foreground">{message}</p>
     </div>
   );
 }
@@ -143,272 +138,278 @@ export function AnalyticsCharts({
   return (
     <div className="space-y-6">
       {/* Clicks Over Time — Area Chart */}
-      <Card className="border-border/80">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <BarChart3 className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span>Clicks Over Time</span>
-          </CardTitle>
-          <CardDescription>
-            Daily redirect activity over the last 30 days (UTC).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!hasTimelineClicks ? (
+      <Reveal className="overflow-hidden rounded-2xl border border-border/85 bg-card p-5 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
+              Clicks Over Time
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Daily redirect activity over the last 30 days (UTC).
+            </p>
+          </div>
+          <span className="font-mono text-[11px] text-muted-foreground">
+            30d window
+          </span>
+        </div>
+
+        {!hasTimelineClicks ? (
+          <ChartEmptyState
+            icon={<BarChart3 className="size-5" aria-hidden="true" />}
+            message="No clicks recorded in the last 30 days. Visit your short link to see live traffic appear here."
+          />
+        ) : (
+          <div className="h-[270px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={clicksByDay}
+                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="klipClicksFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="var(--border)"
+                />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={formatShortUtcDate}
+                  minTickGap={28}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                />
+                <Tooltip
+                  content={
+                    <CustomChartTooltip labelFormatter={formatShortUtcDate} />
+                  }
+                />
+                <Area
+                  type="monotone"
+                  dataKey="clicks"
+                  stroke="var(--chart-1)"
+                  strokeWidth={2.25}
+                  fill="url(#klipClicksFill)"
+                  activeDot={{ r: 4.5, strokeWidth: 0, fill: "var(--chart-1)" }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </Reveal>
+
+      {/* Countries + Devices */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Top Countries — Horizontal Bar Chart */}
+        <Reveal
+          delayMs={60}
+          className="overflow-hidden rounded-2xl border border-border/85 bg-card p-5 sm:p-6"
+        >
+          <div className="mb-5">
+            <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
+              Top Countries
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Visitor distribution by Vercel ISO country header.
+            </p>
+          </div>
+
+          {topCountries.length === 0 ? (
             <ChartEmptyState
-              icon={<BarChart3 className="size-5" aria-hidden="true" />}
-              message="No clicks recorded in the last 30 days. Visit your short link to see live traffic appear here."
+              icon={<Globe className="size-5" aria-hidden="true" />}
+              message="Country insights will populate as soon as this link receives clicks."
             />
           ) : (
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={clicksByDay}
-                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                <BarChart
+                  data={topCountries}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
                 >
-                  <defs>
-                    <linearGradient id="klipClicksFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.32} />
-                      <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
                   <CartesianGrid
                     strokeDasharray="3 3"
-                    vertical={false}
+                    horizontal={false}
                     stroke="var(--border)"
                   />
                   <XAxis
-                    dataKey="date"
-                    tickFormatter={formatShortUtcDate}
-                    minTickGap={28}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                  />
-                  <YAxis
+                    type="number"
                     allowDecimals={false}
                     tickLine={false}
                     axisLine={false}
                     tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                   />
+                  <YAxis
+                    type="category"
+                    dataKey="country"
+                    width={60}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--foreground)", fontSize: 12 }}
+                  />
                   <Tooltip
-                    content={
-                      <CustomChartTooltip labelFormatter={formatShortUtcDate} />
-                    }
+                    cursor={{ fill: "var(--muted)", fillOpacity: 0.45 }}
+                    content={<CustomChartTooltip />}
                   />
-                  <Area
-                    type="monotone"
+                  <Bar
                     dataKey="clicks"
-                    stroke="var(--chart-1)"
-                    strokeWidth={2}
-                    fill="url(#klipClicksFill)"
-                    activeDot={{ r: 4, strokeWidth: 0, fill: "var(--chart-1)" }}
+                    radius={[0, 6, 6, 0]}
+                    maxBarSize={28}
+                    fill="var(--chart-2)"
                   />
-                </AreaChart>
+                </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Countries + Devices */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Top Countries — Horizontal Bar Chart */}
-        <Card className="border-border/80">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
-              <span>Top Countries</span>
-            </CardTitle>
-            <CardDescription>
-              Visitor distribution by ISO country code.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {topCountries.length === 0 ? (
-              <ChartEmptyState
-                icon={<Globe className="size-5" aria-hidden="true" />}
-                message="Country insights will populate as soon as this link receives clicks."
-              />
-            ) : (
-              <div className="h-[260px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={topCountries}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      horizontal={false}
-                      stroke="var(--border)"
-                    />
-                    <XAxis
-                      type="number"
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="country"
-                      width={60}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fill: "var(--foreground)", fontSize: 12 }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: "var(--muted)", fillOpacity: 0.45 }}
-                      content={<CustomChartTooltip />}
-                    />
-                    <Bar
-                      dataKey="clicks"
-                      radius={[0, 6, 6, 0]}
-                      maxBarSize={28}
-                      fill="var(--chart-2)"
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        </Reveal>
 
         {/* Device Types — Donut Chart */}
-        <Card className="border-border/80">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MonitorSmartphone
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span>Device Breakdown</span>
-            </CardTitle>
-            <CardDescription>
-              Mobile vs. desktop vs. tablet share of total clicks.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {normalizedDevices.length === 0 ? (
-              <ChartEmptyState
-                icon={<MonitorSmartphone className="size-5" aria-hidden="true" />}
-                message="Device telemetry will appear here after the first redirect."
-              />
-            ) : (
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="h-[210px] w-full sm:w-1/2">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={normalizedDevices}
-                        dataKey="clicks"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={56}
-                        outerRadius={84}
-                        paddingAngle={3}
-                        stroke="var(--card)"
-                        strokeWidth={2}
-                      >
-                        {normalizedDevices.map((entry, index) => (
-                          <Cell
-                            key={entry.name}
-                            fill={CHART_COLORS[index % CHART_COLORS.length]}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomChartTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
+        <Reveal
+          delayMs={120}
+          className="overflow-hidden rounded-2xl border border-border/85 bg-card p-5 sm:p-6"
+        >
+          <div className="mb-5">
+            <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
+              Device Breakdown
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Mobile, desktop, and tablet share of total redirects.
+            </p>
+          </div>
 
-                <ul className="flex flex-1 flex-col gap-2.5 text-sm">
-                  {normalizedDevices.map((entry, index) => {
-                    const share =
-                      totalClicks > 0
-                        ? Math.round((entry.clicks / totalClicks) * 100)
-                        : 0;
-                    return (
-                      <li
-                        key={entry.name}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2"
-                      >
-                        <span className="inline-flex items-center gap-2 font-medium text-foreground">
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor:
-                                CHART_COLORS[index % CHART_COLORS.length],
-                            }}
-                            aria-hidden="true"
-                          />
-                          {entry.name}
-                        </span>
-                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                          {entry.clicks.toLocaleString("en-US")} ({share}%)
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+          {normalizedDevices.length === 0 ? (
+            <ChartEmptyState
+              icon={<MonitorSmartphone className="size-5" aria-hidden="true" />}
+              message="Device telemetry will appear here after the first redirect."
+            />
+          ) : (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="h-[220px] w-full sm:w-1/2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={normalizedDevices}
+                      dataKey="clicks"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={58}
+                      outerRadius={86}
+                      paddingAngle={3}
+                      stroke="var(--card)"
+                      strokeWidth={2}
+                    >
+                      {normalizedDevices.map((entry, index) => (
+                        <Cell
+                          key={entry.name}
+                          fill={CHART_COLORS[index % CHART_COLORS.length]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<CustomChartTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
-            )}
-          </CardContent>
-        </Card>
+
+              <ul className="flex flex-1 flex-col gap-2.5 text-sm">
+                {normalizedDevices.map((entry, index) => {
+                  const share =
+                    totalClicks > 0
+                      ? Math.round((entry.clicks / totalClicks) * 100)
+                      : 0;
+                  return (
+                    <li
+                      key={entry.name}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-border/75 bg-muted/25 px-3.5 py-2.5"
+                    >
+                      <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              CHART_COLORS[index % CHART_COLORS.length],
+                          }}
+                          aria-hidden="true"
+                        />
+                        {entry.name}
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        {entry.clicks.toLocaleString("en-US")} ({share}%)
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </Reveal>
       </div>
 
       {/* Browser Breakdown */}
-      <Card className="border-border/80">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Compass className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span>Top Browsers</span>
-          </CardTitle>
-          <CardDescription>
-            Parsed from incoming request User-Agent headers.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {browsers.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              No browser data recorded yet.
+      <Reveal
+        delayMs={150}
+        className="overflow-hidden rounded-2xl border border-border/85 bg-card p-5 sm:p-6"
+      >
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
+              Top Browsers
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Parsed from incoming request User-Agent headers.
             </p>
-          ) : (
-            <ul className="space-y-3">
-              {browsers.map((item, index) => {
-                const percentage =
-                  totalClicks > 0
-                    ? Math.round((item.clicks / totalClicks) * 100)
-                    : 0;
-                return (
-                  <li key={item.browser} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-foreground">
-                        {item.browser}
-                      </span>
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        {item.clicks.toLocaleString("en-US")} ({percentage}%)
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${Math.max(percentage, 2)}%`,
-                          backgroundColor:
-                            CHART_COLORS[index % CHART_COLORS.length],
-                        }}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+          <Compass className="size-4 text-muted-foreground" aria-hidden="true" />
+        </div>
+
+        {browsers.length === 0 ? (
+          <p className="py-6 text-center text-xs text-muted-foreground">
+            No browser data recorded yet.
+          </p>
+        ) : (
+          <ul className="space-y-3.5">
+            {browsers.map((item, index) => {
+              const percentage =
+                totalClicks > 0
+                  ? Math.round((item.clicks / totalClicks) * 100)
+                  : 0;
+              return (
+                <li key={item.browser} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-foreground">
+                      {item.browser}
+                    </span>
+                    <span className="font-mono text-muted-foreground tabular-nums">
+                      {item.clicks.toLocaleString("en-US")} ({percentage}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.max(percentage, 2)}%`,
+                        backgroundColor:
+                          CHART_COLORS[index % CHART_COLORS.length],
+                      }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Reveal>
     </div>
   );
 }
