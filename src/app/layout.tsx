@@ -22,7 +22,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Klip — Link Shortener & Analytics",
+  title: "Klip | Link Shortener & Analytics",
   description:
     "Fast, privacy-friendly URL shortener with custom slugs, Redis-cached redirects, and real-time country/device analytics.",
 };
